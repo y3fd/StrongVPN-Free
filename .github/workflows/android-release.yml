@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: "Optional versionName override (e.g. 1.7.3)"
+        description: "Optional versionName override (e.g. 1.0.1)"
         required: false
         default: ""
       upload_release:
@@ -88,17 +88,17 @@ jobs:
           mkdir -p out
           # Canonical, version-less names so the public
           # releases/latest/download/<name> links stay valid across versions.
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk   out/StrongVPN-arm64.apk
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk out/StrongVPN-armeabi-v7a.apk
-          cp build/app/outputs/flutter-apk/app-x86_64-release.apk      out/StrongVPN-x86_64.apk
-          ( cd out && sha256sum StrongVPN-*.apk > SHA256SUMS.txt )
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk   out/StrongVPNFree-arm64.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk out/StrongVPNFree-armeabi-v7a.apk
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk      out/StrongVPNFree-x86_64.apk
+          ( cd out && sha256sum StrongVPNFree-*.apk > SHA256SUMS.txt )
           ls -lh out
           cat out/SHA256SUMS.txt
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: strongvpn-apks
+          name: strongvpn-free-apks
           path: out/*
           if-no-files-found: error
           retention-days: 30
