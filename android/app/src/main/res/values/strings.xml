@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">Strong VPN Free</string>
+    <string name="widget_description">وضعیت اتصال، حجم باقیمانده و موجودی کیف پول</string>
+    <string name="w_connected">متصل</string>
+    <string name="w_connecting">در حال اتصال</string>
+    <string name="w_disconnected">قطع</string>
+    <string name="w_idle">آماده</string>
+</resources>
