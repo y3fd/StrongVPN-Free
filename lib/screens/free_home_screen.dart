@@ -89,6 +89,11 @@ class _FreeHomeScreenState extends State<FreeHomeScreen>
 
   Future<void> _refresh() async {
     if (_refreshing) return;
+    if (_connected) {
+      // تست کانفیگ‌ها یک هستهٔ جدا می‌سازد و با تونل فعال قاطی می‌شود
+      setState(() => _status = 'برای بروزرسانی اول اتصال را قطع کنید');
+      return;
+    }
     setState(() {
       _refreshing = true;
       _progress = 'دریافت کانفیگ‌های رایگان...';
@@ -172,9 +177,8 @@ class _FreeHomeScreenState extends State<FreeHomeScreen>
           continue;
         }
 
-        try {
-          SecureStorageService.setLastVpnConfig(json);
-        } catch (_) {}
+        unawaited(
+            SecureStorageService.setLastVpnConfig(json).catchError((_) {}));
 
         try {
           await VpnChannel.stop();
@@ -192,7 +196,7 @@ class _FreeHomeScreenState extends State<FreeHomeScreen>
         }
 
         var ok = false;
-        for (var i = 0; i < 40; i++) {
+        for (var i = 0; i < 24; i++) {
           await Future.delayed(const Duration(milliseconds: 250));
           VpnStatus st;
           try {

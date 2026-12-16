@@ -206,7 +206,7 @@ class FreeConfigService {
 
     configs.shuffle(Random());
     onProgress?.call('تست سریع ${configs.length} کانفیگ...');
-    final sample = configs.take(90).toList();
+    final sample = configs.take(150).toList();
     final targets = <Map<String, dynamic>>[];
     final byKey = <String, FreeConfig>{};
     for (var i = 0; i < sample.length; i++) {
@@ -227,7 +227,7 @@ class FreeConfigService {
     }
     alive.sort((a, b) => a.tcpPingMs.compareTo(b.tcpPingMs));
 
-    var ranked = alive.take(14).toList();
+    var ranked = alive.take(12).toList();
     if (ranked.isNotEmpty && Platform.isAndroid) {
       onProgress?.call('تست کیفیت ${ranked.length} کانفیگ...');
       final probeTargets = <Map<String, dynamic>>[];
@@ -255,7 +255,11 @@ class FreeConfigService {
       }
     }
 
-    final result = ranked.isNotEmpty ? ranked : alive.take(14).toList();
+    final result = ranked.isNotEmpty ? ranked : alive.take(12).toList();
+    if (result.isEmpty) {
+      // چیزی زنده نبود: لیست قبلی را پاک نکن
+      return await load();
+    }
     await save(result);
     onProgress?.call('');
     return result;

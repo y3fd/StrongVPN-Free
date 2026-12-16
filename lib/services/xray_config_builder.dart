@@ -325,26 +325,43 @@ class XrayConfigBuilder {
   }
 
   // ----------------------------------------------------------- shadowsocks
+  static String _safeDecode(String s) {
+    try {
+      return Uri.decodeComponent(s);
+    } catch (_) {
+      return s;
+    }
+  }
+
   static Map<String, dynamic> _fromSs(String link, {required bool enableFragment}) {
-    final raw = link.substring('ss://'.length);
+    var raw = link.substring('ss://'.length);
     final hashIndex = raw.indexOf('#');
-    final withoutTag = hashIndex >= 0 ? raw.substring(0, hashIndex) : raw;
+    if (hashIndex >= 0) raw = raw.substring(0, hashIndex);
+    // Query part (?plugin=…&note=…) is not used by the plain shadowsocks outbound,
+    // but it can contain '@' (e.g. ?note=@channel) — strip it before locating the host.
+    final qIndex = raw.indexOf('?');
+    if (qIndex >= 0) raw = raw.substring(0, qIndex);
+    raw = raw.trim();
 
     String userInfo;
     String hostPort;
-    if (withoutTag.contains('@')) {
-      final atIndex = withoutTag.lastIndexOf('@');
-      userInfo = withoutTag.substring(0, atIndex);
-      hostPort = withoutTag.substring(atIndex + 1);
+    final atIndex = raw.lastIndexOf('@');
+    if (atIndex >= 0) {
+      userInfo = raw.substring(0, atIndex);
+      hostPort = raw.substring(atIndex + 1);
     } else {
-      final decoded = utf8.decode(base64.decode(base64.normalize(_pad(withoutTag))));
-      final atIndex = decoded.lastIndexOf('@');
-      userInfo = decoded.substring(0, atIndex);
-      hostPort = decoded.substring(atIndex + 1);
+      // Legacy form: the whole payload is base64("method:pass@host:port")
+      final decoded = utf8.decode(
+          base64.decode(base64.normalize(_pad(_safeDecode(raw)))));
+      final i = decoded.lastIndexOf('@');
+      userInfo = decoded.substring(0, i);
+      hostPort = decoded.substring(i + 1);
     }
 
+    // SIP002 percent-encodes the base64 userinfo (e.g. '%3D' for '=' padding).
+    userInfo = _safeDecode(userInfo);
     String decodedInfo;
-    if (userInfo.contains(':') && !userInfo.contains('=')) {
+    if (userInfo.contains(':')) {
       decodedInfo = userInfo;
     } else {
       decodedInfo = utf8.decode(base64.decode(base64.normalize(_pad(userInfo))));
