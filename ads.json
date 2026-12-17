@@ -1,5 +1,5 @@
 {
-  "updated": 1797489791305,
+  "updated": 1797490065567,
   "banner": {
     "enabled": false,
     "text": "",
@@ -8,9 +8,9 @@
   },
   "popup": {
     "id": "",
-    "enabled": false,
+    "enabled": true,
     "title": "",
-    "body": "",
+    "body": "زنده باد",
     "button": "",
     "link": ""
   },
