@@ -1,10 +1,10 @@
 {
-  "updated": 1797489623138,
+  "updated": 1797489736290,
   "banner": {
-    "enabled": false,
-    "text": "",
-    "button": "",
-    "link": ""
+    "enabled": true,
+    "text": "تست همگام‌سازی",
+    "button": "کانال",
+    "link": "https://t.me/Daryafti_Services"
   },
   "popup": {
     "id": "",
