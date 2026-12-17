@@ -471,6 +471,55 @@ class MainActivity : FlutterActivity() {
                             result.success(false)
                         }
                     }
+                    "notify" -> {
+                        try {
+                            val title = call.argument<String>("title") ?: "Strong VPN Free"
+                            val body = call.argument<String>("body") ?: ""
+                            val link = call.argument<String>("link") ?: ""
+                            val nid = call.argument<Int>("id") ?: 2001
+                            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+                            val chId = "freeapp_ads"
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                nm.createNotificationChannel(
+                                    android.app.NotificationChannel(
+                                        chId, "اطلاعیه‌ها",
+                                        android.app.NotificationManager.IMPORTANCE_DEFAULT
+                                    )
+                                )
+                            }
+                            val intent: Intent = if (link.isNotBlank()) {
+                                Intent(Intent.ACTION_VIEW, Uri.parse(link))
+                            } else {
+                                packageManager.getLaunchIntentForPackage(packageName) ?: Intent()
+                            }
+                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                            val piFlags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+                                (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) android.app.PendingIntent.FLAG_IMMUTABLE else 0)
+                            val pi = android.app.PendingIntent.getActivity(this, nid, intent, piFlags)
+                            val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                                android.app.Notification.Builder(this, chId)
+                            else
+                                @Suppress("DEPRECATION") android.app.Notification.Builder(this)
+                            val notif = builder
+                                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                                .setContentTitle(title)
+                                .setContentText(body)
+                                .setStyle(android.app.Notification.BigTextStyle().bigText(body))
+                                .setAutoCancel(true)
+                                .setContentIntent(pi)
+                                .build()
+                            if (Build.VERSION.SDK_INT >= 33 &&
+                                checkSelfPermission("android.permission.POST_NOTIFICATIONS") !=
+                                android.content.pm.PackageManager.PERMISSION_GRANTED
+                            ) {
+                                requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1003)
+                            }
+                            nm.notify(nid, notif)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }

@@ -357,4 +357,24 @@ class VpnChannel {
         tx: 0,
         rx: 0,
       );
+
+
+  /// نمایش نوتیفیکیشن سیستمی اندروید (اطلاعیه‌های تبلیغاتی).
+  static Future<void> showSystemNotification({
+    required String title,
+    required String body,
+    String link = '',
+    int id = 2001,
+  }) async {
+    if (!Platform.isAndroid) return;
+    if (body.isEmpty) return;
+    try {
+      await _ch.invokeMethod('notify', {
+        'title': title.isEmpty ? 'Strong VPN Free' : title,
+        'body': body,
+        'link': link,
+        'id': id,
+      });
+    } catch (_) {}
+  }
 }

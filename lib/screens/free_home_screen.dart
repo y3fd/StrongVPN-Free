@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/ad_service.dart';
 import '../services/app_settings.dart';
 import '../services/free_config_service.dart';
 import '../services/secure_storage_service.dart';
@@ -40,6 +42,10 @@ class _FreeHomeScreenState extends State<FreeHomeScreen>
   String _status = 'آماده';
   String _progress = '';
   Timer? _ticker;
+  AdPayload? _ads;
+  Timer? _adTimer;
+  Set<String> _seenNotices = <String>{};
+  bool _popupShown = false;
 
   @override
   void initState() {
@@ -51,13 +57,17 @@ class _FreeHomeScreenState extends State<FreeHomeScreen>
   @override
   void dispose() {
     _ticker?.cancel();
+    _adTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _syncStatus();
+    if (state == AppLifecycleState.resumed) {
+      _syncStatus();
+      unawaited(_loadAds());
+    }
   }
 
   Future<void> _boot() async {
@@ -72,6 +82,143 @@ class _FreeHomeScreenState extends State<FreeHomeScreen>
     if (cached.isEmpty) {
       unawaited(_refresh());
     }
+    await _loadSeen();
+    unawaited(_loadAds());
+    _adTimer?.cancel();
+    _adTimer = Timer.periodic(const Duration(minutes: 15), (_) {
+      unawaited(_loadAds());
+    });
+  }
+
+  Future<void> _loadSeen() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      _seenNotices = (sp.getStringList('ad_seen_notices') ?? const <String>[]).toSet();
+    } catch (_) {}
+  }
+
+  Future<void> _saveSeen() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setStringList('ad_seen_notices', _seenNotices.toList());
+    } catch (_) {}
+  }
+
+  /// دریافت آگهی‌ها از سرور: بنر + پنجره + نوتیفیکیشن جدید.
+  Future<void> _loadAds() async {
+    final payload = await AdService.fetch();
+    if (payload == null || !mounted) return;
+    setState(() => _ads = payload);
+
+    var dirty = false;
+    for (final n in payload.notices) {
+      if (_seenNotices.contains(n.id)) continue;
+      _seenNotices.add(n.id);
+      dirty = true;
+      final numId = int.tryParse(n.id.replaceAll(RegExp(r'[^0-9]'), '')) ?? 2001;
+      unawaited(VpnChannel.showSystemNotification(
+        title: n.title,
+        body: n.body,
+        link: n.link,
+        id: numId,
+      ));
+    }
+    if (dirty) {
+      // فقط ۳۰ شناسهٔ آخر نگه داشته می‌شود
+      if (_seenNotices.length > 30) {
+        final list = _seenNotices.toList();
+        _seenNotices = list.sublist(list.length - 30).toSet();
+      }
+      await _saveSeen();
+    }
+
+    final popup = payload.popup;
+    if (!_popupShown && popup.isVisible) {
+      _popupShown = true;
+      _showPopup(popup);
+    }
+  }
+
+  void _showPopup(AdPopup popup) {
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          backgroundColor: const Color(0xFF0E1A2E),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Text(
+            popup.title.isEmpty ? 'Strong VPN Free' : popup.title,
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+          content: SingleChildScrollView(
+            child: Text(
+              popup.body,
+              style: const TextStyle(color: Color(0xFFCBD5E1), height: 1.8),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('بستن', style: TextStyle(color: Color(0xFF8A96A6))),
+            ),
+            if (popup.link.isNotEmpty)
+              TextButton(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  unawaited(VpnChannel.openUrl(popup.link));
+                },
+                child: Text(
+                  popup.button.isEmpty ? 'مشاهده' : popup.button,
+                  style: const TextStyle(color: Color(0xFF00E5FF), fontWeight: FontWeight.bold),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _bannerWidget(AdBanner b) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+      child: GestureDetector(
+        onTap: b.link.isEmpty ? null : () => unawaited(VpnChannel.openUrl(b.link)),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            gradient: const LinearGradient(
+              colors: [Color(0xFF12203A), Color(0xFF0E2A33)],
+            ),
+            border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.35)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.campaign_rounded, color: Color(0xFF00E5FF), size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  b.text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.6),
+                ),
+              ),
+              if (b.link.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Text(
+                  b.button.isEmpty ? 'مشاهده' : b.button,
+                  style: const TextStyle(
+                      color: Color(0xFF00E5FF), fontSize: 12.5, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _syncStatus() async {
@@ -299,6 +446,8 @@ class _FreeHomeScreenState extends State<FreeHomeScreen>
                     ],
                   ),
                 ),
+                if (_ads?.banner.isVisible == true)
+                  _bannerWidget(_ads!.banner),
                 Expanded(
                   child: Center(
                     child: Column(
