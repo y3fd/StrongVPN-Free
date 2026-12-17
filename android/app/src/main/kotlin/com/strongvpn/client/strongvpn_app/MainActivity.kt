@@ -471,6 +471,21 @@ class MainActivity : FlutterActivity() {
                             result.success(false)
                         }
                     }
+                    "outboundFetch" -> {
+                        val config = call.argument<String>("config") ?: ""
+                        val url = call.argument<String>("url") ?: ""
+                        val timeout = (call.argument<Int>("timeout") ?: 9000).toLong()
+                        val maxBytes = (call.argument<Int>("maxBytes") ?: 4096).toLong()
+                        Thread {
+                            var out = ""
+                            try {
+                                out = Xraymobile.outboundFetch(config, url, timeout, maxBytes) ?: ""
+                            } catch (_: Exception) {
+                                out = ""
+                            }
+                            runOnUiThread { result.success(out) }
+                        }.start()
+                    }
                     "notify" -> {
                         try {
                             val title = call.argument<String>("title") ?: "Strong VPN Free"

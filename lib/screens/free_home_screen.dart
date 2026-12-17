@@ -41,6 +41,11 @@ class _FreeHomeScreenState extends State<FreeHomeScreen>
   bool _connected = false;
   String _status = 'آماده';
   String _progress = '';
+  String _exitIp = '';
+  String _exitCountry = '';
+  String _exitCity = '';
+  String _exitCc = '';
+  bool _geoLoading = false;
   Timer? _ticker;
   AdPayload? _ads;
   Timer? _adTimer;
@@ -180,6 +185,64 @@ class _FreeHomeScreenState extends State<FreeHomeScreen>
     );
   }
 
+  /// نمایش لوکیشن و IP خروجی بعد از اتصال
+  Widget _geoWidget() {
+    final flag = _flagEmoji(_exitCc);
+    final place = [
+      if (_exitCountry.isNotEmpty) _exitCountry,
+      if (_exitCity.isNotEmpty) _exitCity,
+    ].join(' · ');
+
+    String label;
+    if (_geoLoading) {
+      label = 'در حال تشخیص موقعیت...';
+    } else if (_exitIp.isEmpty) {
+      label = 'موقعیت خروجی مشخص نشد';
+    } else {
+      label = place.isEmpty ? 'خروجی' : place;
+    }
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 28),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        color: const Color(0xFF0E1A2E),
+        border: Border.all(color: const Color(0xFF00E676).withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (flag.isNotEmpty) ...[
+            Text(flag, style: const TextStyle(fontSize: 20)),
+            const SizedBox(width: 8),
+          ],
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white),
+                ),
+                if (_exitIp.isNotEmpty)
+                  Text(
+                    'IP: $_exitIp',
+                    style: const TextStyle(
+                        fontSize: 12, color: Color(0xFF8A96A6)),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _bannerWidget(AdBanner b) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
@@ -264,6 +327,72 @@ class _FreeHomeScreenState extends State<FreeHomeScreen>
     }
   }
 
+  /// پرچم یونیکد از کد دو حرفی کشور
+  String _flagEmoji(String cc) {
+    final code = cc.trim().toUpperCase();
+    if (code.length != 2) return '';
+    const base = 0x1F1E6;
+    final a = code.codeUnitAt(0) - 0x41;
+    final b = code.codeUnitAt(1) - 0x41;
+    if (a < 0 || a > 25 || b < 0 || b > 25) return '';
+    return String.fromCharCodes([base + a, base + b]);
+  }
+
+  /// تشخیص IP و موقعیت خروجی از داخل تونلِ کانفیگ متصل‌شده
+  Future<void> _detectGeo(String cfgJson) async {
+    if (!mounted) return;
+    setState(() {
+      _geoLoading = true;
+      _exitIp = '';
+      _exitCountry = '';
+      _exitCity = '';
+      _exitCc = '';
+    });
+
+    String ip = '';
+    String country = '';
+    String city = '';
+    String cc = '';
+
+    // ۱) ipwho.is (HTTPS, شامل شهر و کد کشور)
+    final body1 = await VpnChannel.fetchThroughConfig(
+        cfgJson, 'https://ipwho.is/');
+    if (body1 != null) {
+      try {
+        final m = jsonDecode(body1) as Map<String, dynamic>;
+        if (m['success'] != false) {
+          ip = (m['ip'] ?? '').toString();
+          country = (m['country'] ?? '').toString();
+          city = (m['city'] ?? '').toString();
+          cc = (m['country_code'] ?? '').toString();
+        }
+      } catch (_) {}
+    }
+
+    // ۲) پشتیبان: api.myip.com
+    if (ip.isEmpty) {
+      final body2 = await VpnChannel.fetchThroughConfig(
+          cfgJson, 'https://api.myip.com');
+      if (body2 != null) {
+        try {
+          final m = jsonDecode(body2) as Map<String, dynamic>;
+          ip = (m['ip'] ?? '').toString();
+          country = (m['country'] ?? '').toString();
+          cc = (m['cc'] ?? '').toString();
+        } catch (_) {}
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _geoLoading = false;
+      _exitIp = ip;
+      _exitCountry = country;
+      _exitCity = city;
+      _exitCc = cc;
+    });
+  }
+
   Future<void> _onConnectPressed() async {
     if (_connecting) return;
     if (_connected) {
@@ -282,6 +411,11 @@ class _FreeHomeScreenState extends State<FreeHomeScreen>
     setState(() {
       _connected = false;
       _status = 'آماده';
+      _exitIp = '';
+      _exitCountry = '';
+      _exitCity = '';
+      _exitCc = '';
+      _geoLoading = false;
     });
   }
 
@@ -366,6 +500,7 @@ class _FreeHomeScreenState extends State<FreeHomeScreen>
             _current = c;
             _status = 'متصل';
           });
+          unawaited(_detectGeo(json));
           return;
         }
         try {
@@ -503,6 +638,8 @@ class _FreeHomeScreenState extends State<FreeHomeScreen>
                           ),
                         ),
                         const SizedBox(height: 12),
+                        if (_connected) _geoWidget(),
+                        if (_connected) const SizedBox(height: 10),
                         if (_progress.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 32),

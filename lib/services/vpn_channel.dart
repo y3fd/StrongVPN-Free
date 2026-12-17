@@ -377,4 +377,27 @@ class VpnChannel {
       });
     } catch (_) {}
   }
+
+  /// دریافت متن یک URL از داخل تونلِ یک کانفیگ (هستهٔ موقت) — برای تشخیص IP و لوکیشن خروجی.
+  static Future<String?> fetchThroughConfig(
+    String configJson,
+    String url, {
+    int timeoutMs = 9000,
+    int maxBytes = 4096,
+  }) async {
+    if (!Platform.isAndroid) return null;
+    if (configJson.isEmpty || url.isEmpty) return null;
+    try {
+      final out = await _ch.invokeMethod<String>('outboundFetch', {
+        'config': configJson,
+        'url': url,
+        'timeout': timeoutMs,
+        'maxBytes': maxBytes,
+      });
+      if (out == null || out.isEmpty) return null;
+      return out;
+    } catch (_) {
+      return null;
+    }
+  }
 }
