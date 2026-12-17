@@ -1,0 +1,18 @@
+{
+  "updated": 1797489623138,
+  "banner": {
+    "enabled": false,
+    "text": "",
+    "button": "",
+    "link": ""
+  },
+  "popup": {
+    "id": "",
+    "enabled": false,
+    "title": "",
+    "body": "",
+    "button": "",
+    "link": ""
+  },
+  "notices": []
+}

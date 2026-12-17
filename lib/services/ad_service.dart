@@ -118,25 +118,30 @@ class AdPayload {
   }
 }
 
-/// خواندن تبلیغ‌های نسخهٔ رایگان از سرور خودمان.
+/// خواندن تبلیغ‌های نسخهٔ رایگان از سرور (بدون هیچ دامنهٔ شخصی).
 ///
-/// فایل JSON روی `https://hrms.strongdev.space/download/freeapp/ads.json`
-/// قرار دارد و با پنل `https://hrms.strongdev.space/freeapp-admin/` ویرایش می‌شود.
+/// منابع به ترتیب امتحان می‌شوند تا اگر یکی در دسترس نبود، بعدی جواب بدهد.
 class AdService {
-  static const String adsUrl =
-      'https://hrms.strongdev.space/download/freeapp/ads.json';
+  static const List<String> sources = <String>[
+    'https://freeads.yousof-janahi-006.workers.dev/ads.json',
+    'https://raw.githubusercontent.com/y3fd/StrongVPN-Free/main/ads.json',
+    'https://cdn.jsdelivr.net/gh/y3fd/StrongVPN-Free@main/ads.json',
+  ];
 
-  static Future<AdPayload?> fetch({Duration timeout = const Duration(seconds: 9)}) async {
-    try {
-      final res = await http
-          .get(Uri.parse(adsUrl), headers: const {'Cache-Control': 'no-cache'})
-          .timeout(timeout);
-      if (res.statusCode != 200) return null;
-      final decoded = jsonDecode(utf8.decode(res.bodyBytes));
-      if (decoded is! Map) return null;
-      return AdPayload.fromJson(Map<String, dynamic>.from(decoded));
-    } catch (_) {
-      return null;
+  static Future<AdPayload?> fetch({Duration timeout = const Duration(seconds: 7)}) async {
+    for (final url in sources) {
+      try {
+        final res = await http
+            .get(Uri.parse(url), headers: const {'Cache-Control': 'no-cache'})
+            .timeout(timeout);
+        if (res.statusCode != 200) continue;
+        final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+        if (decoded is! Map) continue;
+        return AdPayload.fromJson(Map<String, dynamic>.from(decoded));
+      } catch (_) {
+        continue;
+      }
     }
+    return null;
   }
 }
