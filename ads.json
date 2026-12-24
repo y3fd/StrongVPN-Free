@@ -1,5 +1,5 @@
 {
-  "updated": 1797490065567,
+  "updated": 1798110798035,
   "banner": {
     "enabled": false,
     "text": "",
@@ -14,5 +14,18 @@
     "button": "",
     "link": ""
   },
-  "notices": []
+  "notices": [],
+  "gate": {
+    "enabled": true,
+    "title": "پیام تبلیغاتی",
+    "body": "برای فعال شدن اتصال، لطفاً تا پایان تایمر این پیام را ببینید.",
+    "image": "",
+    "button": "",
+    "link": "",
+    "seconds": 10,
+    "every_hours": 0
+  },
+  "update": {
+    "min_version": ""
+  }
 }
