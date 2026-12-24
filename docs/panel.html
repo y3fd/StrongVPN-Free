@@ -361,24 +361,27 @@ async function gh(path, opts){
 
 async function loadFromGitHub(){
   const tk = token();
-  if (!tk) { toast('اول توکن گیت‌هاب را وارد کنید', true); return; }
-  $('connInfo').textContent = 'وضعیت: در حال بارگذاری...';
-  // Try API first (gives sha + latest), fallback to raw
-  const r = await gh(`/repos/${OWNER}/${REPO}/contents/${PATH}?ref=main`);
-  if (r.ok && r.json && r.json.content){
-    currentSha = r.json.sha;
-    const data = JSON.parse(b64decode(r.json.content));
-    fillForm(data);
-    $('connInfo').textContent = 'وضعیت: متصل ✓ (از طریق API)';
-    toast('ads.json بارگذاری شد');
-    return;
+  if (tk) {
+    $('connInfo').textContent = 'وضعیت: در حال بارگذاری...';
+    // Try API first (gives sha + latest), fallback to raw
+    const r = await gh(`/repos/${OWNER}/${REPO}/contents/${PATH}?ref=main`);
+    if (r.ok && r.json && r.json.content){
+      currentSha = r.json.sha;
+      const data = JSON.parse(b64decode(r.json.content));
+      fillForm(data);
+      $('connInfo').textContent = 'وضعیت: متصل ✓ (از طریق API)';
+      toast('ads.json بارگذاری شد');
+      return;
+    }
   }
   try {
     const res = await fetch(`https://raw.githubusercontent.com/${OWNER}/${REPO}/main/${PATH}?t=${Date.now()}`);
     const data = await res.json();
     fillForm(data);
     currentSha = null;
-    $('connInfo').textContent = 'وضعیت: بارگذاری از GitHub raw (بدون sha)';
+    $('connInfo').textContent = tk
+      ? 'وضعیت: بارگذاری از GitHub raw (بدون sha)'
+      : 'وضعیت: فقط خواندن — برای ذخیره توکن را وارد کنید';
     toast('ads.json بارگذاری شد (raw)');
   } catch (e) {
     $('connInfo').textContent = 'وضعیت: خطا در بارگذاری';
@@ -464,7 +467,7 @@ $('btnAddNotice').onclick = () => {
   if (saved){ $('token').value = saved; $('connInfo').textContent = 'وضعیت: توکن ذخیره‌شده موجود است'; }
   fillForm(emptyAds());
   loadLatestRelease();
-  if (saved) loadFromGitHub();
+  loadFromGitHub();
 })();
 </script>
 </body>
