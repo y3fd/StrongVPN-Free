@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>پنل تبلیغات — StrongVPN Free</title>
+<style>
+  :root{
+    --bg:#060b18; --card:#0e1a2e; --card2:#111f36; --line:#1e2f4f;
+    --txt:#e8f0ff; --muted:#8da0c0; --acc:#00e5ff; --ok:#00e676; --warn:#f59e0b; --bad:#ef4444;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;padding:18px;background:linear-gradient(180deg,#060b18,#0a1224 60%);
+    color:var(--txt);font-family:system-ui,"Segoe UI",Tahoma,sans-serif;max-width:820px;margin-inline:auto;
+    min-height:100vh;
+  }
+  h1{font-size:19px;margin:6px 0 4px;display:flex;align-items:center;gap:10px}
+  .dot{width:11px;height:11px;border-radius:50%;background:var(--acc);box-shadow:0 0 12px var(--acc)}
+  .sub{color:var(--muted);font-size:12.5px;line-height:1.9;margin:0 0 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px;margin-bottom:14px}
+  .card h2{font-size:14.5px;margin:0 0 10px;color:var(--acc);display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .card h2 small{color:var(--muted);font-weight:400;font-size:11.5px}
+  label{display:block;font-size:12.5px;color:#b9c8e6;margin:10px 0 5px}
+  input[type=text],input[type=number],input[type=password],textarea,select{
+    width:100%;background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--txt);
+    padding:10px;font-family:inherit;font-size:13.5px;outline:none
+  }
+  input:focus,textarea:focus,select:focus{border-color:var(--acc)}
+  textarea{min-height:74px;resize:vertical;line-height:1.8}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row>div{flex:1 1 170px;min-width:0}
+  button{
+    background:linear-gradient(135deg,#00b8d4,#0077ff);color:#fff;border:0;border-radius:11px;
+    padding:11px 17px;font-family:inherit;font-size:13.5px;font-weight:700;cursor:pointer;margin-top:12px
+  }
+  button:disabled{opacity:.5;cursor:not-allowed}
+  button.ghost{background:#22314f}
+  button.small{padding:8px 12px;font-size:12.5px;margin-top:0}
+  button.danger{background:#b91c1c}
+  .muted{font-size:11.8px;color:var(--muted);line-height:1.9;margin-top:6px}
+  .pill{display:inline-block;font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .pill.on{border-color:var(--ok);color:var(--ok)}
+  .pill.off{border-color:var(--warn);color:var(--warn)}
+  #toast{
+    position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#134e2b;border:1px solid #1f7a3a;
+    padding:11px 18px;border-radius:12px;display:none;font-size:13px;z-index:99;max-width:90vw
+  }
+  #toast.err{background:#4c1111;border-color:#b91c1c}
+  .notice{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+  .notice:last-child{border-bottom:0}
+  .inline{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12.5px;color:#b9c8e6}
+  .grid-info{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;color:var(--muted)}
+  code{background:#0b1526;border:1px solid var(--line);border-radius:7px;padding:2px 6px;font-size:11.5px;word-break:break-all}
+</style>
+</head>
+<body>
+
+<h1><span class="dot"></span> پنل تبلیغات StrongVPN Free</h1>
+<p class="sub">
+  این پنل فایل <code>ads.json</code> را در مخزن گیت‌هاب (<code>y3fd/StrongVPN-Free</code>) ویرایش می‌کند؛
+  اپلیکیشن نسخهٔ رایگان همان فایل را از Worker و GitHub می‌خواند و بلافاصله اعمال می‌شود (بدون آپدیت اپ).
+</p>
+
+<div class="card">
+  <h2>۰) اتصال به گیت‌هاب <small>توکن فقط در همین مرورگر ذخیره می‌شود</small></h2>
+  <label>توکن گیت‌هاب (Fine-grained یا Classic با دسترسی repo)</label>
+  <input type="password" id="token" placeholder="github_pat_... یا ghp_..." autocomplete="off">
+  <div class="row" style="margin-top:10px">
+    <div><button class="small ghost" id="btnSaveToken" style="width:100%">ذخیرهٔ توکن در مرورگر</button></div>
+    <div><button class="small" id="btnLoad" style="width:100%;margin-top:0">بارگذاری ads.json از گیت‌هاب</button></div>
+  </div>
+  <p class="muted" id="connInfo">وضعیت: متصل نیست</p>
+</div>
+
+<div class="card">
+  <h2>۱) تبلیغ اجباری (با تایمر قبل از اتصال) <small id="gatePill" class="pill off">خاموش</small></h2>
+  <div class="row">
+    <div><label>فعال؟</label>
+      <select id="g_en"><option value="0">خاموش</option><option value="1">فعال</option></select>
+    </div>
+    <div><label>تایمر (ثانیه) — تا اتمام تایمر دکمهٔ اتصال قفل است</label>
+      <input type="number" id="g_sec" min="1" max="120" value="10">
+    </div>
+    <div><label>هر چند ساعت یک‌بار؟ (۰ = هر بار اتصال)</label>
+      <input type="number" id="g_every" min="0" max="168" value="0">
+    </div>
+  </div>
+  <label>عنوان</label>
+  <input type="text" id="g_title" placeholder="تبلیغ ویژه">
+  <label>متن تبلیغ</label>
+  <textarea id="g_body" placeholder="متن تبلیغ را اینجا بنویسید..."></textarea>
+  <div class="row">
+    <div><label>آدرس تصویر (اختیاری)</label>
+      <input type="text" id="g_image" placeholder="https://.../banner.jpg">
+    </div>
+    <div><label>متن دکمهٔ لینک (اختیاری)</label>
+      <input type="text" id="g_btn" placeholder="مشاهده">
+    </div>
+  </div>
+  <label>لینک تبلیغ (اختیاری)</label>
+  <input type="text" id="g_link" placeholder="https://t.me/...">
+  <p class="muted">در نسخهٔ ۱٫۳٫۰ به بعد: کاربر برای اتصال باید این تبلیغ را ببیند و تایمر تمام شود.</p>
+</div>
+
+<div class="card">
+  <h2>۲) بنر بالای صفحهٔ اصلی <small id="bannerPill" class="pill off">خاموش</small></h2>
+  <div class="row">
+    <div><label>فعال؟</label>
+      <select id="b_en"><option value="0">خاموش</option><option value="1">فعال</option></select>
+    </div>
+    <div><label>متن دکمه</label><input type="text" id="b_btn" placeholder="خرید"></div>
+  </div>
+  <label>متن بنر</label>
+  <input type="text" id="b_text" placeholder="۵۰٪ تخفیف اشتراک نامحدود">
+  <label>لینک</label>
+  <input type="text" id="b_link" placeholder="https://shop.djanah99.ir">
+</div>
+
+<div class="card">
+  <h2>۳) پنجرهٔ تبلیغاتی (یک‌بار باز می‌شود) <small id="popupPill" class="pill off">خاموش</small></h2>
+  <div class="row">
+    <div><label>فعال؟</label>
+      <select id="p_en"><option value="0">خاموش</option><option value="1">فعال</option></select>
+    </div>
+    <div><label>کد یکتا (با تغییر آن، دوباره برای همه نمایش داده می‌شود)</label>
+      <input type="text" id="p_id" placeholder="popup-2026-12-24">
+    </div>
+  </div>
+  <label>عنوان</label>
+  <input type="text" id="p_title" placeholder="Strong VPN Free">
+  <label>متن</label>
+  <textarea id="p_body" placeholder="متن پیام..."></textarea>
+  <div class="row">
+    <div><label>متن دکمه</label><input type="text" id="p_btn" placeholder="مشاهده"></div>
+    <div><label>لینک</label><input type="text" id="p_link" placeholder="https://..."></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>۴) اطلاعیه‌ها (نوتیفیکیشن سیستم) <small id="noticeCount" class="pill">۰</small></h2>
+  <div id="noticeList"></div>
+  <div class="row" style="margin-top:12px">
+    <div><label>کد یکتا</label><input type="text" id="n_id" placeholder="notice-2026-12-24"></div>
+    <div><label>عنوان</label><input type="text" id="n_title" placeholder="Strong VPN"></div>
+  </div>
+  <label>متن</label>
+  <input type="text" id="n_body" placeholder="متن اطلاعیه...">
+  <label>لینک (اختیاری)</label>
+  <input type="text" id="n_link" placeholder="https://...">
+  <button class="small ghost" id="btnAddNotice" style="margin-top:12px">افزودن اطلاعیه</button>
+</div>
+
+<div class="card">
+  <h2>۵) بروزرسانی نسخه (خودکار از GitHub Releases)</h2>
+  <div class="row">
+    <div><label>حداقل نسخهٔ مجاز (خالی = بدون اجبار)</label>
+      <input type="text" id="u_min" placeholder="1.2.0">
+    </div>
+    <div><label>وضعیت</label>
+      <div class="muted" id="relInfo">در حال بررسی...</div>
+    </div>
+  </div>
+  <p class="muted">
+    اپ نسخهٔ رایگان هنگام باز شدن، آخرین Release را از گیت‌هاب می‌خواند؛ اگر نسخهٔ جدیدتر باشد به کاربر
+    نمایش داده می‌شود. اگر نسخهٔ کاربر کمتر از «حداقل نسخهٔ مجاز» باشد، پیام اجباری می‌شود.
+  </p>
+</div>
+
+<div class="card">
+  <h2>۶) ذخیره و انتشار</h2>
+  <button id="btnSave" style="width:100%">ذخیره در گیت‌هاب (انتشار فوری)</button>
+  <div class="grid-info" style="margin-top:12px">
+    <div>آخرین ویرایش فایل: <span id="updatedAt">—</span></div>
+    <div>آدرس عمومی: <code>freeads...workers.dev/ads.json</code></div>
+  </div>
+  <p class="muted" id="saveInfo"></p>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const OWNER = 'y3fd';
+const REPO  = 'StrongVPN-Free';
+const PATH  = 'ads.json';
+const API   = 'https://api.github.com';
+const TOKEN_KEY = 'svpnfree_ads_token';
+
+const $ = (id) => document.getElementById(id);
+let currentSha = null;
+let state = {};
+
+function toast(msg, isErr){
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = isErr ? 'err' : '';
+  t.style.display = 'block';
+  clearTimeout(window.__tt);
+  window.__tt = setTimeout(() => { t.style.display = 'none'; }, 3200);
+}
+
+function token(){
+  return ($('token').value || localStorage.getItem(TOKEN_KEY) || '').trim();
+}
+
+function b64encode(str){
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin);
+}
+function b64decode(b64){
+  const bin = atob((b64 || '').replace(/\n/g, ''));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder('utf-8').decode(bytes);
+}
+
+function emptyAds(){
+  return {
+    updated: Date.now(),
+    banner: {enabled:false, text:'', button:'', link:''},
+    popup: {id:'', enabled:false, title:'', body:'', button:'', link:''},
+    notices: [],
+    gate: {enabled:false, title:'', body:'', image:'', button:'', link:'', seconds:10, every_hours:0},
+    update: {min_version:''}
+  };
+}
+
+function normalize(d){
+  const base = emptyAds();
+  d = d || {};
+  const out = Object.assign({}, base, d);
+  out.banner = Object.assign({}, base.banner, d.banner || {});
+  out.popup  = Object.assign({}, base.popup, d.popup || {});
+  out.gate   = Object.assign({}, base.gate, d.gate || {});
+  out.update = Object.assign({}, base.update, d.update || {});
+  out.notices = Array.isArray(d.notices) ? d.notices.filter(n => n && typeof n === 'object') : [];
+  return out;
+}
+
+function fillForm(d){
+  state = normalize(d);
+  const s = state;
+  $('g_en').value = s.gate.enabled ? '1' : '0';
+  $('g_sec').value = s.gate.seconds || 10;
+  $('g_every').value = s.gate.every_hours || 0;
+  $('g_title').value = s.gate.title || '';
+  $('g_body').value = s.gate.body || '';
+  $('g_image').value = s.gate.image || '';
+  $('g_btn').value = s.gate.button || '';
+  $('g_link').value = s.gate.link || '';
+
+  $('b_en').value = s.banner.enabled ? '1' : '0';
+  $('b_text').value = s.banner.text || '';
+  $('b_btn').value = s.banner.button || '';
+  $('b_link').value = s.banner.link || '';
+
+  $('p_en').value = s.popup.enabled ? '1' : '0';
+  $('p_id').value = s.popup.id || '';
+  $('p_title').value = s.popup.title || '';
+  $('p_body').value = s.popup.body || '';
+  $('p_btn').value = s.popup.button || '';
+  $('p_link').value = s.popup.link || '';
+
+  $('u_min').value = (s.update && s.update.min_version) || '';
+  $('updatedAt').textContent = s.updated ? new Date(s.updated).toLocaleString('fa-IR') : '—';
+  renderNotices();
+  renderPills();
+}
+
+function renderPills(){
+  const s = state;
+  const set = (el, on) => { el.className = 'pill ' + (on ? 'on' : 'off'); el.textContent = on ? 'فعال' : 'خاموش'; };
+  set($('gatePill'), !!(s.gate && s.gate.enabled));
+  set($('bannerPill'), !!(s.banner && s.banner.enabled));
+  set($('popupPill'), !!(s.popup && s.popup.enabled));
+  $('noticeCount').textContent = toFa((s.notices || []).length);
+}
+
+function toFa(n){
+  return String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[+d]);
+}
+
+function renderNotices(){
+  const box = $('noticeList');
+  box.innerHTML = '';
+  (state.notices || []).forEach((n, i) => {
+    const row = document.createElement('div');
+    row.className = 'notice';
+    const left = document.createElement('div');
+    left.innerHTML = `<b>${escapeHtml(n.title || '')}</b> — ${escapeHtml(n.body || '')}`;
+    const btn = document.createElement('button');
+    btn.className = 'small danger';
+    btn.textContent = 'حذف';
+    btn.onclick = () => { state.notices.splice(i, 1); renderNotices(); renderPills(); };
+    row.appendChild(left);
+    row.appendChild(btn);
+    box.appendChild(row);
+  });
+  if (!(state.notices || []).length){
+    box.innerHTML = '<p class="muted">اطلاعیه‌ای ثبت نشده است.</p>';
+  }
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function collect(){
+  const d = normalize(state);
+  d.updated = Date.now();
+  d.gate = {
+    enabled: $('g_en').value === '1',
+    title: $('g_title').value.trim(),
+    body: $('g_body').value.trim(),
+    image: $('g_image').value.trim(),
+    button: $('g_btn').value.trim(),
+    link: $('g_link').value.trim(),
+    seconds: Math.max(1, parseInt($('g_sec').value || '10', 10)),
+    every_hours: Math.max(0, parseInt($('g_every').value || '0', 10)),
+  };
+  d.banner = {
+    enabled: $('b_en').value === '1',
+    text: $('b_text').value.trim(),
+    button: $('b_btn').value.trim(),
+    link: $('b_link').value.trim(),
+  };
+  d.popup = {
+    id: $('p_id').value.trim(),
+    enabled: $('p_en').value === '1',
+    title: $('p_title').value.trim(),
+    body: $('p_body').value.trim(),
+    button: $('p_btn').value.trim(),
+    link: $('p_link').value.trim(),
+  };
+  d.update = { min_version: $('u_min').value.trim() };
+  d.notices = (state.notices || []).map(n => ({
+    id: (n.id || '').toString().trim(),
+    title: (n.title || '').toString().trim(),
+    body: (n.body || '').toString().trim(),
+    link: (n.link || '').toString().trim(),
+  })).filter(n => n.id && n.body);
+  return d;
+}
+
+async function gh(path, opts){
+  const res = await fetch(API + path, Object.assign({
+    headers: {
+      'Authorization': 'Bearer ' + token(),
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'Content-Type': 'application/json',
+    }
+  }, opts || {}));
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch(_) {}
+  return {ok: res.ok, status: res.status, json, text};
+}
+
+async function loadFromGitHub(){
+  const tk = token();
+  if (!tk) { toast('اول توکن گیت‌هاب را وارد کنید', true); return; }
+  $('connInfo').textContent = 'وضعیت: در حال بارگذاری...';
+  // Try API first (gives sha + latest), fallback to raw
+  const r = await gh(`/repos/${OWNER}/${REPO}/contents/${PATH}?ref=main`);
+  if (r.ok && r.json && r.json.content){
+    currentSha = r.json.sha;
+    const data = JSON.parse(b64decode(r.json.content));
+    fillForm(data);
+    $('connInfo').textContent = 'وضعیت: متصل ✓ (از طریق API)';
+    toast('ads.json بارگذاری شد');
+    return;
+  }
+  try {
+    const res = await fetch(`https://raw.githubusercontent.com/${OWNER}/${REPO}/main/${PATH}?t=${Date.now()}`);
+    const data = await res.json();
+    fillForm(data);
+    currentSha = null;
+    $('connInfo').textContent = 'وضعیت: بارگذاری از GitHub raw (بدون sha)';
+    toast('ads.json بارگذاری شد (raw)');
+  } catch (e) {
+    $('connInfo').textContent = 'وضعیت: خطا در بارگذاری';
+    toast('بارگذاری ناموفق بود: ' + e.message, true);
+  }
+}
+
+async function saveToGitHub(){
+  const tk = token();
+  if (!tk) { toast('اول توکن گیت‌هاب را وارد کنید', true); return; }
+  $('btnSave').disabled = true;
+  $('saveInfo').textContent = 'در حال ذخیره...';
+  try {
+    // always re-fetch sha to avoid conflicts
+    const meta = await gh(`/repos/${OWNER}/${REPO}/contents/${PATH}?ref=main`);
+    if (meta.ok && meta.json && meta.json.sha) currentSha = meta.json.sha;
+    const data = collect();
+    const body = {
+      message: 'chore: sync ads.json from panel',
+      content: b64encode(JSON.stringify(data, null, 2)),
+      branch: 'main',
+    };
+    if (currentSha) body.sha = currentSha;
+    const r = await gh(`/repos/${OWNER}/${REPO}/contents/${PATH}`, {method:'PUT', body: JSON.stringify(body)});
+    if (!r.ok){
+      throw new Error((r.json && r.json.message) || ('HTTP ' + r.status));
+    }
+    currentSha = (r.json && r.json.content && r.json.content.sha) || currentSha;
+    fillForm(data);
+    $('saveInfo').textContent = 'ذخیره شد ✓ ' + new Date().toLocaleString('fa-IR');
+    toast('در گیت‌هاب ذخیره شد و برای کاربران اعمال می‌شود');
+  } catch (e) {
+    $('saveInfo').textContent = 'خطا: ' + e.message;
+    toast('ذخیره ناموفق: ' + e.message, true);
+  } finally {
+    $('btnSave').disabled = false;
+  }
+}
+
+async function loadLatestRelease(){
+  try {
+    const res = await fetch(`${API}/repos/${OWNER}/${REPO}/releases/latest`, {
+      headers: {'Accept':'application/vnd.github+json'}
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const rel = await res.json();
+    const apk = (rel.assets || []).find(a => /arm64/i.test(a.name)) || (rel.assets || [])[0];
+    $('relInfo').innerHTML = `آخرین نسخه در گیت‌هاب: <b>${escapeHtml(rel.tag_name || '')}</b><br>` +
+      (apk ? `فایل: ${escapeHtml(apk.name)}` : 'فایلی پیوست نشده');
+  } catch (e) {
+    $('relInfo').textContent = 'خطا در خواندن نسخه‌ها: ' + e.message;
+  }
+}
+
+// --- events ---
+$('btnSaveToken').onclick = () => {
+  const tk = ($('token').value || '').trim();
+  if (!tk) { toast('توکن خالی است', true); return; }
+  localStorage.setItem(TOKEN_KEY, tk);
+  toast('توکن در این مرورگر ذخیره شد');
+  loadFromGitHub();
+};
+$('btnLoad').onclick = loadFromGitHub;
+$('btnSave').onclick = saveToGitHub;
+$('btnAddNotice').onclick = () => {
+  const id = $('n_id').value.trim();
+  const body = $('n_body').value.trim();
+  if (!id || !body) { toast('کد یکتا و متن اطلاعیه لازم است', true); return; }
+  state.notices = state.notices || [];
+  state.notices.push({
+    id, title: $('n_title').value.trim(), body, link: $('n_link').value.trim()
+  });
+  $('n_id').value = ''; $('n_title').value = ''; $('n_body').value = ''; $('n_link').value = '';
+  renderNotices(); renderPills();
+  toast('اطلاعیه اضافه شد (برای انتشار، ذخیره کنید)');
+};
+
+['g_en','b_en','p_en'].forEach(id => $(id).onchange = renderPills);
+
+// boot
+(function boot(){
+  const saved = localStorage.getItem(TOKEN_KEY);
+  if (saved){ $('token').value = saved; $('connInfo').textContent = 'وضعیت: توکن ذخیره‌شده موجود است'; }
+  fillForm(emptyAds());
+  loadLatestRelease();
+  if (saved) loadFromGitHub();
+})();
+</script>
+</body>
+</html>

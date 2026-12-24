@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/ad_service.dart';
@@ -10,6 +11,7 @@ import '../services/free_config_service.dart';
 import '../services/secure_storage_service.dart';
 import '../services/vpn_channel.dart';
 import '../services/xray_config_builder.dart';
+import '../widgets/ad_gate_dialog.dart';
 
 String _fa(Object? v) {
   const en = '0123456789';
@@ -51,6 +53,11 @@ class _FreeHomeScreenState extends State<FreeHomeScreen>
   Timer? _adTimer;
   Set<String> _seenNotices = <String>{};
   bool _popupShown = false;
+  bool _gateBusy = false;
+  DateTime? _gateLastOk;
+  bool _updateBusy = false;
+  DateTime? _updateCheckedAt;
+  String _appVersion = '';
 
   @override
   void initState() {
@@ -72,6 +79,7 @@ class _FreeHomeScreenState extends State<FreeHomeScreen>
     if (state == AppLifecycleState.resumed) {
       _syncStatus();
       unawaited(_loadAds());
+      unawaited(_checkForUpdate());
     }
   }
 
@@ -88,7 +96,9 @@ class _FreeHomeScreenState extends State<FreeHomeScreen>
       unawaited(_refresh());
     }
     await _loadSeen();
+    _gateLastOk = await _loadGateLastOk();
     unawaited(_loadAds());
+    unawaited(_checkForUpdate());
     _adTimer?.cancel();
     _adTimer = Timer.periodic(const Duration(minutes: 15), (_) {
       unawaited(_loadAds());
@@ -399,7 +409,117 @@ class _FreeHomeScreenState extends State<FreeHomeScreen>
       await _disconnect();
       return;
     }
+    if (_ads == null) {
+      final payload = await AdService.fetch();
+      if (payload != null && mounted) setState(() => _ads = payload);
+    }
+    final gate = _ads?.gate;
+    if (gate != null && gate.isVisible) {
+      final satisfied = await _gateSatisfied(gate);
+      if (!satisfied) {
+        await _runGateAndConnect(gate);
+        return;
+      }
+    }
     await _connect();
+  }
+
+  // ---------- تبلیغ اجباری با تایمر (Gate) ----------
+
+  static const String _gateLastOkKey = 'free_gate_last_ok';
+
+  Future<DateTime?> _loadGateLastOk() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      final ms = sp.getInt(_gateLastOkKey) ?? 0;
+      if (ms <= 0) return null;
+      return DateTime.fromMillisecondsSinceEpoch(ms);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _saveGateLastOk() async {
+    final now = DateTime.now();
+    _gateLastOk = now;
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setInt(_gateLastOkKey, now.millisecondsSinceEpoch);
+    } catch (_) {}
+  }
+
+  Future<bool> _gateSatisfied(AdGate gate) async {
+    if (gate.everyHours <= 0) return false; // هر بار اتصال
+    final last = _gateLastOk ?? await _loadGateLastOk();
+    if (last == null) return false;
+    return DateTime.now().difference(last).inMinutes < gate.everyHours * 60;
+  }
+
+  Future<void> _runGateAndConnect(AdGate gate) async {
+    if (_gateBusy) return;
+    _gateBusy = true;
+    try {
+      final proceed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => PopScope(
+          canPop: false,
+          child: AdGateDialog(gate: gate),
+        ),
+      );
+      if (proceed == true) {
+        await _saveGateLastOk();
+        if (!mounted) return;
+        await _connect();
+      }
+    } finally {
+      _gateBusy = false;
+    }
+  }
+
+  // ---------- بررسی نسخهٔ جدید از GitHub Releases ----------
+
+  Future<void> _checkForUpdate() async {
+    if (_updateBusy) return;
+    final last = _updateCheckedAt;
+    if (last != null && DateTime.now().difference(last).inMinutes < 30) return;
+    _updateBusy = true;
+    _updateCheckedAt = DateTime.now();
+    try {
+      final rel = await AdService.fetchLatestRelease();
+      if (rel == null) return;
+      var current = _appVersion;
+      if (current.isEmpty) {
+        try {
+          final info = await PackageInfo.fromPlatform();
+          current = info.version;
+          _appVersion = current;
+        } catch (_) {}
+      }
+      if (current.isEmpty) return;
+      if (!AdService.isNewer(rel.version, current)) return;
+      if (!mounted) return;
+      final ads = _ads ?? await AdService.fetch();
+      final minV = ads?.update.minVersion ?? '';
+      final forced = minV.isNotEmpty && AdService.isNewer(minV, current);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: !forced,
+        builder: (ctx) => PopScope(
+          canPop: !forced,
+          child: AppUpdateDialog(
+            release: rel,
+            currentVersion: current,
+            forced: forced,
+          ),
+        ),
+      );
+    } catch (_) {
+      // بی‌صدا نادیده گرفته می‌شود؛ اتصال کاربر نباید به این وابسته باشد
+    } finally {
+      _updateBusy = false;
+    }
   }
 
   Future<void> _disconnect() async {

@@ -82,15 +82,71 @@ class AdNotice {
       );
 }
 
+/// تبلیغ اجباری: کاربر برای اتصال باید آن را ببیند و تایمر تمام شود.
+class AdGate {
+  final bool enabled;
+  final String title;
+  final String body;
+  final String image;
+  final String button;
+  final String link;
+  final int seconds;
+  final int everyHours;
+
+  const AdGate({
+    this.enabled = false,
+    this.title = '',
+    this.body = '',
+    this.image = '',
+    this.button = '',
+    this.link = '',
+    this.seconds = 10,
+    this.everyHours = 0,
+  });
+
+  factory AdGate.fromJson(Map<String, dynamic>? m) {
+    if (m == null) return const AdGate();
+    final secs = int.tryParse('${m['seconds'] ?? ''}') ?? 10;
+    final every = int.tryParse('${m['every_hours'] ?? ''}') ?? 0;
+    return AdGate(
+      enabled: m['enabled'] == true,
+      title: (m['title'] ?? '').toString().trim(),
+      body: (m['body'] ?? '').toString().trim(),
+      image: (m['image'] ?? '').toString().trim(),
+      button: (m['button'] ?? '').toString().trim(),
+      link: (m['link'] ?? '').toString().trim(),
+      seconds: secs.clamp(1, 180),
+      everyHours: every < 0 ? 0 : every,
+    );
+  }
+
+  bool get isVisible => enabled && body.isNotEmpty;
+}
+
+class AdUpdate {
+  final String minVersion;
+
+  const AdUpdate({this.minVersion = ''});
+
+  factory AdUpdate.fromJson(Map<String, dynamic>? m) {
+    if (m == null) return const AdUpdate();
+    return AdUpdate(minVersion: (m['min_version'] ?? '').toString().trim());
+  }
+}
+
 class AdPayload {
   final AdBanner banner;
   final AdPopup popup;
   final List<AdNotice> notices;
+  final AdGate gate;
+  final AdUpdate update;
 
   const AdPayload({
     this.banner = const AdBanner(),
     this.popup = const AdPopup(),
     this.notices = const <AdNotice>[],
+    this.gate = const AdGate(),
+    this.update = const AdUpdate(),
   });
 
   static const AdPayload empty = AdPayload();
@@ -114,8 +170,32 @@ class AdPayload {
           ? Map<String, dynamic>.from(m['popup'] as Map)
           : null),
       notices: notices,
+      gate: AdGate.fromJson(
+          m['gate'] is Map ? Map<String, dynamic>.from(m['gate'] as Map) : null),
+      update: AdUpdate.fromJson(m['update'] is Map
+          ? Map<String, dynamic>.from(m['update'] as Map)
+          : null),
     );
   }
+}
+
+/// نسخهٔ منتشرشده در گیت‌هاب (برای اطلاع‌رسانی خودکار نسخهٔ جدید).
+class AdRelease {
+  final String version; // بدون v ابتدایی، مثل 1.3.0
+  final String tag;
+  final String notes;
+  final String apkUrl;
+  final String pageUrl;
+
+  const AdRelease({
+    this.version = '',
+    this.tag = '',
+    this.notes = '',
+    this.apkUrl = '',
+    this.pageUrl = '',
+  });
+
+  bool get hasApk => apkUrl.isNotEmpty;
 }
 
 /// خواندن تبلیغ‌های نسخهٔ رایگان از سرور (بدون هیچ دامنهٔ شخصی).
@@ -123,10 +203,12 @@ class AdPayload {
 /// منابع به ترتیب امتحان می‌شوند تا اگر یکی در دسترس نبود، بعدی جواب بدهد.
 class AdService {
   static const List<String> sources = <String>[
-    'https://freeads.yousof-janahi-006.workers.dev/ads.json',
     'https://raw.githubusercontent.com/y3fd/StrongVPN-Free/main/ads.json',
     'https://cdn.jsdelivr.net/gh/y3fd/StrongVPN-Free@main/ads.json',
+    'https://freeads.yousof-janahi-006.workers.dev/ads.json',
   ];
+
+  static const String repoApiBase = 'https://api.github.com/repos/y3fd/StrongVPN-Free';
 
   static Future<AdPayload?> fetch({Duration timeout = const Duration(seconds: 7)}) async {
     for (final url in sources) {
@@ -143,5 +225,86 @@ class AdService {
       }
     }
     return null;
+  }
+
+  /// آخرین نسخهٔ منتشرشده در گیت‌هاب (GitHub Releases).
+  static Future<AdRelease?> fetchLatestRelease(
+      {Duration timeout = const Duration(seconds: 8)}) async {
+    try {
+      final res = await http.get(
+        Uri.parse('$repoApiBase/releases/latest'),
+        headers: const {'Accept': 'application/vnd.github+json'},
+      ).timeout(timeout);
+      if (res.statusCode != 200) return null;
+      final m = jsonDecode(utf8.decode(res.bodyBytes));
+      if (m is! Map) return null;
+      final tag = (m['tag_name'] ?? '').toString().trim();
+      if (tag.isEmpty) return null;
+
+      var apkUrl = '';
+      final assets = m['assets'];
+      if (assets is List) {
+        // اولویت: arm64، سپس هر فایل APK
+        for (final a in assets) {
+          if (a is! Map) continue;
+          final name = (a['name'] ?? '').toString();
+          if (name.toLowerCase().endsWith('.apk') && name.toLowerCase().contains('arm64')) {
+            apkUrl = (a['browser_download_url'] ?? '').toString();
+            break;
+          }
+        }
+        if (apkUrl.isEmpty) {
+          for (final a in assets) {
+            if (a is! Map) continue;
+            final name = (a['name'] ?? '').toString();
+            if (name.toLowerCase().endsWith('.apk')) {
+              apkUrl = (a['browser_download_url'] ?? '').toString();
+              break;
+            }
+          }
+        }
+      }
+
+      return AdRelease(
+        version: normalizeVersion(tag),
+        tag: tag,
+        notes: (m['body'] ?? '').toString().trim(),
+        apkUrl: apkUrl,
+        pageUrl: (m['html_url'] ?? '').toString().trim(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// "v1.3.0" یا "1.3.0+7" → "1.3.0"
+  static String normalizeVersion(String raw) {
+    var s = raw.trim();
+    if (s.startsWith('v') || s.startsWith('V')) s = s.substring(1);
+    final plus = s.indexOf('+');
+    if (plus >= 0) s = s.substring(0, plus);
+    return s;
+  }
+
+  static List<int> _parts(String v) {
+    final out = <int>[];
+    for (final p in normalizeVersion(v).split('.')) {
+      final n = int.tryParse(p.replaceAll(RegExp(r'[^0-9]'), ''));
+      out.add(n ?? 0);
+    }
+    while (out.length < 3) {
+      out.add(0);
+    }
+    return out;
+  }
+
+  /// آیا [a] جدیدتر از [b] است؟
+  static bool isNewer(String a, String b) {
+    final pa = _parts(a);
+    final pb = _parts(b);
+    for (var i = 0; i < 3; i++) {
+      if (pa[i] != pb[i]) return pa[i] > pb[i];
+    }
+    return false;
   }
 }
