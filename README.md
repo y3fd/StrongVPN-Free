@@ -46,3 +46,47 @@ flutter build apk --release --split-per-abi
 flutter analyze
 flutter test
 ```
+
+## تبلیغ اجباری و بروزرسانی خودکار (از نسخهٔ ۱٫۳٫۰)
+
+### ۱) تبلیغ اجباری با تایمر
+پیش از هر اتصال، پیام تبلیغاتی نمایش داده می‌شود و دکمهٔ «اتصال» تا پایان تایمر قفل است.
+همهٔ تنظیمات از فایل `ads.json` خوانده می‌شود (بدون نیاز به آپدیت اپ):
+
+```json
+"gate": {
+  "enabled": true,
+  "title": "پیام تبلیغاتی",
+  "body": "متن تبلیغ ...",
+  "image": "https://.../banner.jpg",
+  "button": "مشاهده",
+  "link": "https://t.me/...",
+  "seconds": 10,
+  "every_hours": 0
+}
+```
+
+- `seconds` : طول تایمر (ثانیه) — تا اتمام آن دکمهٔ اتصال غیرفعال است.
+- `every_hours` : `0` = هر بار اتصال، عدد بزرگ‌تر = هر چند ساعت یک‌بار.
+- اگر `body` خالی باشد، تبلیغ نمایش داده نمی‌شود.
+
+### ۲) بروزرسانی خودکار از GitHub Releases
+اپ هنگام باز شدن، آخرین Release همین مخزن را می‌خواند؛ اگر نسخهٔ جدیدتر باشد به کاربر نشان
+می‌دهد و دکمهٔ «دانلود و نصب» را به فایل APK همان Release وصل می‌کند.
+اگر در `ads.json` مقدار `update.min_version` تنظیم شود و نسخهٔ کاربر کمتر از آن باشد،
+پیام **اجباری** می‌شود (دکمهٔ «بعداً» حذف می‌شود):
+
+```json
+"update": { "min_version": "1.3.0" }
+```
+
+### ۳) پنل مدیریت تبلیغ
+- آدرس پنل (GitHub Pages): <https://y3fd.github.io/StrongVPN-Free/panel.html>
+- در پنل، توکن گیت‌هاب (Fine-grained با دسترسی Contents: Read and write روی همین مخزن) را وارد کنید؛
+  توکن فقط در `localStorage` همان مرورگر ذخیره می‌شود.
+- با «ذخیره در گیت‌هاب»، فایل `ads.json` کامیت می‌شود و در چند ثانیه برای همهٔ کاربران اعمال می‌شود.
+
+### منابع خواندن ads.json (به ترتیب اولویت)
+1. `https://freeads2.yousof-janahi-006.workers.dev/ads.json` (پروکسی زندهٔ کلادفلر روی همین مخزن)
+2. `https://raw.githubusercontent.com/y3fd/StrongVPN-Free/main/ads.json`
+3. `https://cdn.jsdelivr.net/gh/y3fd/StrongVPN-Free@main/ads.json`

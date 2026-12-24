@@ -203,9 +203,9 @@ class AdRelease {
 /// منابع به ترتیب امتحان می‌شوند تا اگر یکی در دسترس نبود، بعدی جواب بدهد.
 class AdService {
   static const List<String> sources = <String>[
+    'https://freeads2.yousof-janahi-006.workers.dev/ads.json',
     'https://raw.githubusercontent.com/y3fd/StrongVPN-Free/main/ads.json',
     'https://cdn.jsdelivr.net/gh/y3fd/StrongVPN-Free@main/ads.json',
-    'https://freeads.yousof-janahi-006.workers.dev/ads.json',
   ];
 
   static const String repoApiBase = 'https://api.github.com/repos/y3fd/StrongVPN-Free';
